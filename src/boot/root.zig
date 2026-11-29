@@ -3,7 +3,7 @@ const std = @import("std");
 const jmptbl = @import("jumptable");
 const codeRoot = @import("code_root");
 const serial = @import("serial");
-const scheduling = @import("multitask/scheduler.zig");
+const scheduling = @import("multitask");
 
 // linker-defined addresses and variables
 extern var _heap_start: u8;
@@ -61,9 +61,9 @@ export fn velox_startup() noreturn {
     serial.write(@import("banner.zig").banner) catch {};
 
     var scheduler: scheduling.Scheduler = .init(global_alloc.allocator());
-    scheduler.spawn(&mainTask, 1) catch {
-        @panic("Failed to start main task");
-    };
+    //scheduler.spawn(&mainTask, 1) catch {
+    //    @panic("Failed to start main task");
+    //};
 
     while (true) {
         scheduler.runTasks();

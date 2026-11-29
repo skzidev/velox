@@ -1,7 +1,7 @@
 .{
-    .name = .velox_core,
-    .version = "0.1.0",
-    .fingerprint = 0xe3685d5fe413aa55,
+    .name = .velox,
+    .version = "0.2.0",
+    .fingerprint = 0x413e5961b1ec4d83,
     .dependencies = .{
         .velox_jumptable = .{
             .url = "git+https://github.com/skzidev/velox-jumptable.git#25a238147e9a6b0bcab646181968bc137dd588fb",

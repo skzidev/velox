@@ -26,6 +26,12 @@ pub fn build(b: *std.Build) !void {
         .root_source_file = b.path("src/sdk/root.zig"),
     });
 
+    const multitask = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .root_source_file = b.path("src/multitask/root.zig"),
+    });
+
     const manifest_opts = b.addOptions();
     manifest_opts.addOption([]const u8, "version", @import("build.zig.zon").version);
 
@@ -49,6 +55,7 @@ pub fn build(b: *std.Build) !void {
     boot.addImport("jumptable", jumptable);
     boot.addImport("sdk", sdk);
     boot.addImport("serial", serial_mod);
+    boot.addImport("multitask", multitask);
     boot.addOptions("manifest", manifest_opts);
 
     user.addImport("velox", sdk);
@@ -59,10 +66,11 @@ pub fn build(b: *std.Build) !void {
     boot.addAssemblyFile(b.path("src/boot/entry.s"));
     boot.addAssemblyFile(b.path("src/boot/vectors/fault.s"));
     boot.addAssemblyFile(b.path("src/boot/vectors/fiq.s"));
-    boot.addAssemblyFile(b.path("src/boot/multitask/switching.s"));
     boot.addAssemblyFile(b.path("src/boot/vectors/svc.s"));
     boot.addAssemblyFile(b.path("src/boot/vectors/irq.s"));
     boot.addAssemblyFile(b.path("src/boot/vectors/vbar.s"));
+
+    multitask.addAssemblyFile(b.path("src/multitask/switching.s"));
 
     // create executable
     const exe = b.addExecutable(.{
