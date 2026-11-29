@@ -1,8 +1,6 @@
 const std = @import("std");
 const jmptbl = @import("jumptable");
 
-const systemMode = 0x1f;
-
 const fiber = @import("./fiber.zig");
 const Fiber = fiber.Fiber;
 
@@ -12,7 +10,16 @@ extern fn _velox_task_switch(
     new: *fiber.CpuContext,
 ) callconv(.{ .arm_aapcs = .{} }) void;
 
+/// Task trampoline (jumps to r0 and calls the exit handler)
 extern fn _velox_task_trampoline() callconv(.{ .arm_aapcs = .{} }) noreturn;
+
+// SAFETY: this is only accessed in the assembly, after it has already been defined
+export var velox_current_ctx: *fiber.CpuContext = undefined;
+
+pub fn yield() void {
+    const cur = velox_current_ctx;
+    _velox_task_switch(cur, cur.mainCtx);
+}
 
 fn cmpFiberPriorities(context: Fiber, item: Fiber) std.math.Order {
     return std.math.order(context.priority, item.priority);
@@ -29,6 +36,7 @@ pub const Scheduler = struct {
     pub fn init(gpa: std.mem.Allocator) Scheduler {
         return .{
             .tasks = .empty,
+            // SAFETY: this value is assigned to whenever a task is switched to
             .rootCtx = undefined,
             .allocator = gpa,
         };
@@ -41,9 +49,18 @@ pub const Scheduler = struct {
         }
     }
 
-    pub fn runTasks(self: Self) void {
-        for (self.tasks.items) |task| {
+    pub fn tick(self: Self) void {
+        for (self.tasks.items, 0..) |task, idx| {
+            velox_current_ctx = task.ctx;
+            task.ctx.state = .running;
+
             _velox_task_switch(&self.rootCtx, task.ctx);
+
+            if (task.ctx.state == .finished) {
+                const f = self.tasks.swapRemove(idx);
+                self.allocator.destroy(f.ctx);
+                self.allocator.free(f.stack);
+            }
         }
     }
 

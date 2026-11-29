@@ -58,7 +58,7 @@ export fn velox_startup() noreturn {
     asm volatile ("isb" ::: .{ .memory = true });
 
     jmptbl.vexPrivateApiEnable();
-    serial.write(@import("banner.zig").banner) catch {};
+    serial.writeFlush(@import("banner.zig").banner) catch {};
 
     var scheduler: scheduling.Scheduler = .init(global_alloc.allocator());
     scheduler.spawn(&mainTask, 1) catch {
@@ -66,7 +66,7 @@ export fn velox_startup() noreturn {
     };
 
     while (true) {
-        scheduler.runTasks();
+        scheduler.tick();
         _ = jmptbl.vexTasksRun();
     }
 }

@@ -17,15 +17,34 @@ pub const CpuContext = extern struct {
 
     lr: u32,
     sp: u32,
+
+    fpscr: u32,
+    _: u32,
+
+    d8: u64,
+    d9: u64,
+    d10: u64,
+    d11: u64,
+    d12: u64,
+    d13: u64,
+    d14: u64,
+    d15: u64,
+
+    mainCtx: *CpuContext,
+    state: FiberState,
 };
 
+// ensure that the context switching subroutine and CPUContext struct agree
 comptime {
     assert(@offsetOf(CpuContext, "lr") == 48);
     assert(@offsetOf(CpuContext, "sp") == 52);
+    assert(@offsetOf(CpuContext, "fpscr") == 56);
+    assert(@offsetOf(CpuContext, "d8") == 64);
+    assert(@offsetOf(CpuContext, "d15") == 120);
 }
 
 /// Fiber state enum.
-pub const FiberState = enum {
+pub const FiberState = enum(u32) {
     ready,
     running,
     blocked,

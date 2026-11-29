@@ -1,5 +1,6 @@
 const std = @import("std");
 const panics = @import("../panic.zig");
+const assert = std.debug.assert;
 
 pub const FaultCause = enum(u32) {
     undefined_instruction = 0,
@@ -19,13 +20,13 @@ pub const Fault = extern struct {
 };
 
 comptime {
-    if (@offsetOf(Fault, "link_register") != 0) @compileError("Fault.link_register offset");
-    if (@offsetOf(Fault, "stack_pointer") != 4) @compileError("Fault.stack_pointer offset");
-    if (@offsetOf(Fault, "cause") != 8) @compileError("Fault.cause offset");
-    if (@offsetOf(Fault, "cpsr") != 12) @compileError("Fault.cpsr offset");
-    if (@offsetOf(Fault, "program_counter") != 16) @compileError("Fault.program_counter offset");
-    if (@offsetOf(Fault, "registers") != 20) @compileError("Fault.registers offset");
-    if (@sizeOf(Fault) != 72) @compileError("Fault size mismatch");
+    assert(@offsetOf(Fault, "link_register") == 0);
+    assert(@offsetOf(Fault, "stack_pointer") == 4);
+    assert(@offsetOf(Fault, "cause") == 8);
+    assert(@offsetOf(Fault, "cpsr") == 12);
+    assert(@offsetOf(Fault, "program_counter") == 16);
+    assert(@offsetOf(Fault, "registers") == 20);
+    assert(@sizeOf(Fault) == 72);
 }
 
 /// Handles CPU faults (finds the cause and passes it into a normal Zig panic)
