@@ -4,20 +4,18 @@
 .global _velox_task_switch
 
 _velox_task_switch:
-    @ r0 = outgoing ctx
-    @ r1 = incoming ctx
+    mov r12, r0
+    stmia r12!, {r0-r3, r4-r11, lr}
+    str sp, [r12]
 
-    stmia r0!, {r4-r11, lr}
-    str sp, [r0]
-
-    ldr sp, [r1, #36]
-    ldmia r1!, {r4-r11, lr}
-
+    mov r12, r1
+    ldr sp, [r12, #52]
+    ldmia r12!, {r0-r3, r4-r11, lr}
     bx lr
 
 .global _velox_task_trampoline
 
 _velox_task_trampoline:
-    @ r0 = user function
     blx r0
-    @ b task_exit once task_exit is created
+    @ TODO add task exit handler instead of spinwaiting
+    b .

@@ -1,7 +1,6 @@
 .syntax unified
 .arm
 .arch armv7-a
-.fpu vfpv3-d16
 
 .section .__velox_header__, "a", %progbits
 .balign 4

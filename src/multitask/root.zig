@@ -10,7 +10,7 @@ const Fiber = fiber.Fiber;
 extern fn _velox_task_switch(
     old: *fiber.CpuContext,
     new: *fiber.CpuContext,
-) callconv(.{ .arm_aapcs = .{} }) noreturn;
+) callconv(.{ .arm_aapcs = .{} }) void;
 
 extern fn _velox_task_trampoline() callconv(.{ .arm_aapcs = .{} }) noreturn;
 
@@ -36,6 +36,7 @@ pub const Scheduler = struct {
 
     pub fn deinit(self: Self) void {
         for (self.tasks.items) |task| {
+            self.allocator.free(task.stack);
             self.allocator.destroy(task.ctx);
         }
     }
@@ -55,10 +56,10 @@ pub const Scheduler = struct {
         const task = Fiber{
             .ctx = try self.allocator.create(fiber.CpuContext),
             .priority = priority,
-            .stack = try self.allocator.alloc(u8, 255),
+            .stack = try self.allocator.alloc(u8, 4096),
             .task = func,
         };
-        task.ctx.sp = @intFromPtr(&task.stack);
+        task.ctx.sp = @intFromPtr(task.stack.ptr + task.stack.len) & ~@as(usize, 7);
         task.ctx.lr = @intFromPtr(&_velox_task_trampoline);
 
         // set all gprs to 0
@@ -68,6 +69,8 @@ pub const Scheduler = struct {
             if (name.len > 0 and name[0] != 'r') continue;
             @field(task.ctx, name) = 0;
         }
+
+        task.ctx.r0 = @intFromPtr(func);
 
         _ = try self.add(task);
     }
