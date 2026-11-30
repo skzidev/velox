@@ -27,6 +27,23 @@ __codesig:
 
 _velox_boot:
     mov fp, #0
+    mrs r0, cpsr
+    bic r1, r0, #0x1f
+
+    orr r2, r1, #0x12
+    msr cpsr_c, r2
+    ldr sp, =__irq_stack_top
+
+    orr r2, r1, #0x11
+    msr cpsr_c, r2
+    ldr sp, =__fiq_stack_top
+
+    orr r2, r1, #0x13
+    msr cpsr_c, r2
+    ldr sp, =__svc_stack_top
+
+    orr r2, r1, #0x1f
+    msr cpsr_c, r2
     ldr sp, =__stack_top
 
     bl velox_fpu_ensure

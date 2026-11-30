@@ -9,6 +9,7 @@ __stack_size = 128K;
 __abort_stack_size = 16K;
 __irq_stack_size = 8K;
 __fiq_stack_size = 8K;
+__svc_stack_size = 8K;
 
 SECTIONS
 {
@@ -79,6 +80,13 @@ SECTIONS
         __fiq_stack_top = .;
     } > USER_RAM
 
+    .svc_stack (NOLOAD) : ALIGN(8)
+    {
+        __svc_stack_bottom = .;
+        . += __svc_stack_size;
+        __svc_stack_top = .;
+    } > USER_RAM
+
     /DISCARD/ : { *(.ARM.exidx) *(.ARM.extab*) *(.eh_frame*) }
 }
 
@@ -88,5 +96,7 @@ ASSERT(SIZEOF(.header) == 32, "Header must be exactly 32 bytes");
 _heap_start = .;
 _heap_end = ORIGIN(USER_RAM) + LENGTH(USER_RAM);
 __ram_end = ORIGIN(USER_RAM) + LENGTH(USER_RAM);
+__user_ram_start = ORIGIN(USER_RAM);
+__user_ram_end = ORIGIN(USER_RAM) + LENGTH(USER_RAM);
 
 INCLUDE zig-pkg/velox_jumptable-0.0.1-ZP9ZZ2C8BACeB7tZcLWKMX7jB6GAzEJnADERRWVi7TW5/addrs.ld

@@ -41,6 +41,10 @@ comptime {
     assert(@offsetOf(CpuContext, "fpscr") == 56);
     assert(@offsetOf(CpuContext, "d8") == 64);
     assert(@offsetOf(CpuContext, "d15") == 120);
+    assert(@offsetOf(CpuContext, "mainCtx") == 128);
+    assert(@offsetOf(CpuContext, "state") == 132);
+    assert(@sizeOf(CpuContext) == 136);
+    assert(@backingInt(FiberState.finished) == 3);
 }
 
 /// Fiber state enum.

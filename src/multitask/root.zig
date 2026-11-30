@@ -1,5 +1,5 @@
 const std = @import("std");
-const jmptbl = @import("jumptable");
+const assert = std.debug.assert;
 
 const fiber = @import("./fiber.zig");
 const Fiber = fiber.Fiber;
@@ -13,11 +13,31 @@ extern fn _velox_task_switch(
 /// Task trampoline (jumps to r0 and calls the exit handler)
 extern fn _velox_task_trampoline() callconv(.{ .arm_aapcs = .{} }) noreturn;
 
-// SAFETY: this is only accessed in the assembly, after it has already been defined
-export var velox_current_ctx: *fiber.CpuContext = undefined;
+export var velox_current_ctx: ?*fiber.CpuContext = null;
 
+var scheduler_active = false;
+
+comptime {
+    assert(@sizeOf(usize) == 4);
+    assert(@sizeOf(?*fiber.CpuContext) == 4);
+}
+
+fn currentMode() u32 {
+    const cpsr: u32 = asm volatile ("mrs %[out], cpsr"
+        : [out] "=r" (-> u32),
+    );
+    return cpsr & 0x1f;
+}
+
+fn requireTaskMode() void {
+    if (currentMode() != 0x1f)
+        @panic("scheduler API called outside system mode");
+}
+
+/// Yield to the scheduler
 pub fn yield() void {
-    const cur = velox_current_ctx;
+    requireTaskMode();
+    const cur = velox_current_ctx orelse @panic("yield outside of task context");
     _velox_task_switch(cur, cur.mainCtx);
 }
 
@@ -43,6 +63,7 @@ pub const Scheduler = struct {
     }
 
     pub fn deinit(self: Self) void {
+        defer self.tasks.deinit(self.allocator);
         for (self.tasks.items) |task| {
             self.allocator.free(task.stack);
             self.allocator.destroy(task.ctx);
@@ -50,8 +71,24 @@ pub const Scheduler = struct {
     }
 
     pub fn tick(self: Self) void {
-        for (self.tasks.items, 0..) |task, idx| {
-            if (task.ctx.state != .ready) continue;
+        requireTaskMode();
+        if (scheduler_active)
+            @panic("scheduler re-entered");
+
+        scheduler_active = true;
+        defer {
+            scheduler_active = false;
+            velox_current_ctx = null;
+        }
+
+        var idx: usize = 0;
+        while (idx < self.tasks.items.len) {
+            const task = self.tasks.items[idx];
+            if (task.ctx.state != .ready) {
+                idx += 1;
+                continue;
+            }
+
             velox_current_ctx = task.ctx;
             task.ctx.mainCtx = &self.rootCtx;
             task.ctx.state = .running;
@@ -64,9 +101,10 @@ pub const Scheduler = struct {
                 self.allocator.free(f.stack);
                 continue;
             }
+
             task.ctx.state = .ready;
+            idx += 1;
         }
-        velox_current_ctx = undefined;
     }
 
     /// Spawn a task that runs func with priority
@@ -75,27 +113,24 @@ pub const Scheduler = struct {
         func: *const fn () void,
         priority: u8,
     ) !void {
-        const task = Fiber{
-            .ctx = try self.allocator.create(fiber.CpuContext),
+        const ctx = try self.allocator.create(fiber.CpuContext);
+        errdefer self.allocator.destroy(ctx);
+
+        const stack = try self.allocator.alloc(u8, 4096);
+        errdefer self.allocator.free(stack);
+
+        @memset(std.mem.asBytes(ctx), 0);
+        ctx.r0 = @intCast(@intFromPtr(func));
+        ctx.lr = @intCast(@intFromPtr(&_velox_task_trampoline));
+        ctx.sp = @intCast(@intFromPtr(stack.ptr + stack.len) & ~@as(usize, 7));
+        ctx.state = .ready;
+
+        _ = try self.add(.{
+            .ctx = ctx,
             .priority = priority,
-            .stack = try self.allocator.alloc(u8, 4096),
+            .stack = stack,
             .task = func,
-        };
-        task.ctx.sp = @intFromPtr(task.stack.ptr + task.stack.len) & ~@as(usize, 7);
-        task.ctx.lr = @intFromPtr(&_velox_task_trampoline);
-
-        // set all gprs to 0
-        const T = @typeInfo(fiber.CpuContext).@"struct";
-        inline for (T.field_names) |name| {
-            // not gpr
-            if (name.len > 0 and name[0] != 'r') continue;
-            @field(task.ctx, name) = 0;
-        }
-
-        task.ctx.r0 = @intFromPtr(func);
-        task.ctx.state = .ready;
-
-        _ = try self.add(task);
+        });
     }
 
     fn add(self: Self, task: Fiber) !usize {

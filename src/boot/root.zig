@@ -27,20 +27,6 @@ fn fpuIsEnabled() bool {
     return (fpexc & 0x40000000) != 0;
 }
 
-fn mainTask() void {
-    serial.write("Hello, world!\n") catch {};
-    while (true) {
-        scheduling.yield();
-    }
-}
-
-fn otherlogTask() void {
-    serial.write("Hello again, world!\n") catch {};
-    while (true) {
-        scheduling.yield();
-    }
-}
-
 /// Startup function which initializes the backing allocator, VBAR vectors, and does the incredibly important task of printing the banner.
 export fn velox_startup() noreturn {
     // The BSS clearing routine requires SIMD code for faster execution.
@@ -70,11 +56,8 @@ export fn velox_startup() noreturn {
     serial.writeFlush(@import("banner.zig").banner) catch {};
 
     var scheduler: scheduling.Scheduler = .init(global_alloc.allocator());
-    scheduler.spawn(&mainTask, 2) catch {
-        @panic("Failed to start main task");
-    };
-    scheduler.spawn(&otherlogTask, 1) catch {
-        @panic("Failed to start secondary task");
+    scheduler.spawn(&codeRoot.main, 1) catch {
+        @panic("Failed to start main user task");
     };
 
     while (true) {

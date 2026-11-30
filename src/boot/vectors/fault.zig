@@ -11,6 +11,8 @@ pub const FaultCause = enum(u32) {
 // ARM fault struct; layout must match fault.s stack frame.
 // fault.s pushes r0-r12, then {cause,cpsr,lr_adjusted}, then user {sp,lr}.
 pub const Fault = extern struct {
+    pub const saved_r11_index = 1;
+
     link_register: u32,
     stack_pointer: u32,
     cause: FaultCause,
