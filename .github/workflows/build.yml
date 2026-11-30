@@ -36,7 +36,7 @@ jobs:
         id: format
         continue-on-error: true
         run: |
-          zig fmt --check src/ mock/ runner/ > format_output.txt 2>&1
+          zig fmt --check src/ mock/ runner/ build.zig build.zig.zon test_root.zig > format_output.txt 2>&1
 
       - name: Run Linter
         id: lint

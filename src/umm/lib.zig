@@ -2,7 +2,8 @@
 
 const std = @import("std");
 const assert = std.debug.assert;
-const testing = std.testing;
+const testing = @import("test_assert");
+const test_allocator = @import("test_allocator");
 
 pub const Config = struct {
     block_body_size: usize = 8,
@@ -473,11 +474,11 @@ fn umm_test_type(comptime T: type, comptime free_order: FreeOrder) !void {
     var umm = try Umm.init(&test_pool);
     defer {
         const check = umm.deinit();
-        std.testing.expectEqual(.ok, check) catch @panic("deinit check failed");
+        testing.expectEqual(.ok, check) catch @panic("deinit check failed");
     }
     const allocator = umm.allocator();
 
-    const gpa = std.heap.page_allocator;
+    const gpa = test_allocator.allocator();
     var list = std.ArrayList(*T).empty;
     defer list.deinit(gpa);
 
@@ -564,11 +565,11 @@ fn umm_test_random_size(comptime free_order: FreeOrder) !void {
     var umm = try Umm.init(&test_pool);
     defer {
         const check = umm.deinit();
-        std.testing.expectEqual(.ok, check) catch @panic("deinit check failed");
+        testing.expectEqual(.ok, check) catch @panic("deinit check failed");
     }
     const allocator = umm.allocator();
 
-    const gpa = std.heap.page_allocator;
+    const gpa = test_allocator.allocator();
     var list = std.ArrayList([]u8).empty;
     defer list.deinit(gpa);
 
@@ -704,4 +705,70 @@ test "best fit uses target size of selected block" {
     }
 
     try testing.expectEqual(.ok, umm.deinit());
+}
+
+test "first fit reuses the free list head" {
+    const Umm = UmmAllocator(.{ .block_selection_method = .first_fit });
+    const Storage = Umm.Block.Storage;
+
+    var buf: [12 * @sizeOf(Storage)]u8 align(16) = undefined;
+    var umm = try Umm.init(&buf);
+    const allocator = umm.allocator();
+
+    const first = try allocator.alloc(u8, 24);
+    const second = try allocator.alloc(u8, 8);
+    const third = try allocator.alloc(u8, 8);
+    const fourth = try allocator.alloc(u8, 8);
+
+    allocator.free(third);
+    allocator.free(first);
+
+    const reused = try allocator.alloc(u8, 8);
+    try testing.expectEqual(first.ptr, reused.ptr);
+
+    allocator.free(second);
+    allocator.free(fourth);
+    allocator.free(reused);
+
+    try testing.expectEqual(.ok, umm.deinit());
+}
+
+test "resize and remap are unsupported" {
+    const Umm = UmmAllocator(.{});
+    const Storage = Umm.Block.Storage;
+
+    var buf: [6 * @sizeOf(Storage)]u8 align(16) = undefined;
+    var umm = try Umm.init(&buf);
+    const allocator = umm.allocator();
+
+    const memory = try allocator.alloc(u8, 16);
+    try testing.expect(!allocator.resize(memory, 32));
+    try testing.expect(allocator.remap(memory, 32) == null);
+    allocator.free(memory);
+
+    try testing.expectEqual(.ok, umm.deinit());
+}
+
+test "deinit detects leaks" {
+    const Umm = UmmAllocator(.{});
+    const Storage = Umm.Block.Storage;
+
+    var buf: [6 * @sizeOf(Storage)]u8 align(16) = undefined;
+    var umm = try Umm.init(&buf);
+
+    _ = try umm.allocator().alloc(u8, 8);
+    try testing.expectEqual(.leak, umm.deinit());
+}
+
+test "deinit detects fragmentation" {
+    const Umm = UmmAllocator(.{});
+    const Storage = Umm.Block.Storage;
+
+    var buf: [6 * @sizeOf(Storage)]u8 align(16) = undefined;
+    var umm = try Umm.init(&buf);
+
+    const block: Umm.Block = @fromBackingInt(@intCast(1));
+    _ = block.get_storage(&umm).split(block, &umm, 2);
+
+    try testing.expectEqual(.fragmented, umm.deinit());
 }

@@ -31,3 +31,20 @@ pub const banner = std.fmt.comptimePrint(
     if (builtin.mode == .debug or builtin.mode == .safe) "enabled" else "disabled",
     optimizationModeToString(builtin.mode),
 });
+
+const testing = @import("test_assert");
+
+test "optimizationModeToString names every mode" {
+    try testing.expectEqualStrings("Debug", optimizationModeToString(.debug));
+    try testing.expectEqualStrings("ReleaseFast", optimizationModeToString(.fast));
+    try testing.expectEqualStrings("ReleaseSmall", optimizationModeToString(.small));
+    try testing.expectEqualStrings("ReleaseSafe", optimizationModeToString(.safe));
+}
+
+test "banner contains build metadata" {
+    try testing.expect(std.mem.indexOf(u8, banner, "Velox v") != null);
+    try testing.expect(std.mem.indexOf(u8, banner, "Zig v") != null);
+    try testing.expect(std.mem.indexOf(u8, banner, "Compilation target:") != null);
+    try testing.expect(std.mem.indexOf(u8, banner, "Runtime safety:") != null);
+    try testing.expect(std.mem.indexOf(u8, banner, "Build Mode:") != null);
+}

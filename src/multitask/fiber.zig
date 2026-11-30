@@ -1,4 +1,6 @@
-const assert = @import("std").debug.assert;
+const std = @import("std");
+const assert = std.debug.assert;
+const testing = @import("test_assert");
 
 /// CPU register context struct.
 pub const CpuContext = extern struct {
@@ -62,3 +64,21 @@ pub const Fiber = struct {
     stack: []u8,
     task: *const fn () void,
 };
+
+test "fiber ABI layout matches switching assembly" {
+    try testing.expectEqual(@as(usize, 48), @offsetOf(CpuContext, "lr"));
+    try testing.expectEqual(@as(usize, 52), @offsetOf(CpuContext, "sp"));
+    try testing.expectEqual(@as(usize, 56), @offsetOf(CpuContext, "fpscr"));
+    try testing.expectEqual(@as(usize, 64), @offsetOf(CpuContext, "d8"));
+    try testing.expectEqual(@as(usize, 120), @offsetOf(CpuContext, "d15"));
+    try testing.expectEqual(@as(usize, 128), @offsetOf(CpuContext, "mainCtx"));
+    try testing.expectEqual(@as(usize, 132), @offsetOf(CpuContext, "state"));
+    try testing.expectEqual(@as(usize, 136), @sizeOf(CpuContext));
+}
+
+test "fiber states match switching assembly" {
+    try testing.expectEqual(@as(u32, 0), @backingInt(FiberState.ready));
+    try testing.expectEqual(@as(u32, 1), @backingInt(FiberState.running));
+    try testing.expectEqual(@as(u32, 2), @backingInt(FiberState.blocked));
+    try testing.expectEqual(@as(u32, 3), @backingInt(FiberState.finished));
+}

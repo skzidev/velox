@@ -1,6 +1,7 @@
 const std = @import("std");
 const panics = @import("../panic.zig");
 const assert = std.debug.assert;
+const testing = @import("test_assert");
 
 pub const FaultCause = enum(u32) {
     undefined_instruction = 0,
@@ -53,4 +54,21 @@ export fn _velox_fault_handler(fault: *Fault) noreturn {
     ) catch cause;
 
     panics.faultPanic(fault, msg);
+}
+
+test "fault layout matches the assembly frame" {
+    try testing.expectEqual(@as(usize, 0), @offsetOf(Fault, "link_register"));
+    try testing.expectEqual(@as(usize, 4), @offsetOf(Fault, "stack_pointer"));
+    try testing.expectEqual(@as(usize, 8), @offsetOf(Fault, "cause"));
+    try testing.expectEqual(@as(usize, 12), @offsetOf(Fault, "cpsr"));
+    try testing.expectEqual(@as(usize, 16), @offsetOf(Fault, "program_counter"));
+    try testing.expectEqual(@as(usize, 20), @offsetOf(Fault, "registers"));
+    try testing.expectEqual(@as(usize, 72), @sizeOf(Fault));
+    try testing.expectEqual(@as(usize, 1), Fault.saved_r11_index);
+}
+
+test "fault causes match the vector handlers" {
+    try testing.expectEqual(@as(u32, 0), @backingInt(FaultCause.undefined_instruction));
+    try testing.expectEqual(@as(u32, 1), @backingInt(FaultCause.prefetch_abort));
+    try testing.expectEqual(@as(u32, 2), @backingInt(FaultCause.data_abort));
 }

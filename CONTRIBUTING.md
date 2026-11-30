@@ -26,7 +26,7 @@ Features like controllers, odometry tracking, or localization aren't a part of t
 
 ## Contributing code
 
-Our CI checks formatting and will fail if formatting is incorrect. You should run `zig fmt src/ mock/ runner/` before creating a PR for the code. Better yet, if you don't mind, enable "format on save" in your editor.
+Our CI checks formatting and will fail if formatting is incorrect. You should run `zig fmt src/ mock/ runner/ build.zig build.zig.zon test_root.zig` before creating a PR for the code. Better yet, if you don't mind, enable "format on save" in your editor.
 
 > [!NOTE]
 > Commit messages should use Conventional commits

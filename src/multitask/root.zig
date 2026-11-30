@@ -1,5 +1,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
+const testing = @import("test_assert");
+const test_allocator = @import("test_allocator");
 
 const fiber = @import("./fiber.zig");
 const Fiber = fiber.Fiber;
@@ -144,3 +146,54 @@ pub const Scheduler = struct {
         return idx;
     }
 };
+
+fn testTask() void {}
+
+test "scheduler keeps tasks sorted by descending priority" {
+    var scheduler: Scheduler = .init(test_allocator.allocator());
+    defer scheduler.deinit();
+
+    for ([_]u8{ 1, 5, 3 }) |priority| {
+        const ctx = try test_allocator.allocator().create(fiber.CpuContext);
+        errdefer test_allocator.allocator().destroy(ctx);
+        const stack = try test_allocator.allocator().alloc(u8, 4096);
+        errdefer test_allocator.allocator().free(stack);
+        @memset(std.mem.asBytes(ctx), 0);
+        _ = try scheduler.add(.{
+            .ctx = ctx,
+            .priority = priority,
+            .stack = stack,
+            .task = testTask,
+        });
+    }
+
+    for ([_]u8{ 5, 3, 1 }, 0..) |priority, idx| {
+        try testing.expectEqual(priority, scheduler.tasks.items[idx].priority);
+    }
+}
+
+test "spawn initializes a zeroed ready task context" {
+    var scheduler: Scheduler = .init(test_allocator.allocator());
+    defer scheduler.deinit();
+
+    try scheduler.spawn(testTask, 9);
+    try testing.expectEqual(@as(usize, 1), scheduler.tasks.items.len);
+
+    const task = scheduler.tasks.items[0];
+    try testing.expectEqual(@as(u8, 9), task.priority);
+    try testing.expectEqual(@as(*const fn () void, testTask), task.task);
+    try testing.expectEqual(@as(u32, @intCast(@intFromPtr(@as(*const fn () void, testTask)))), task.ctx.r0);
+    try testing.expectEqual(@as(u32, @intCast(@intFromPtr(&_velox_task_trampoline))), task.ctx.lr);
+
+    inline for (.{ "r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11" }) |field| {
+        try testing.expectEqual(@as(u32, 0), @field(task.ctx, field));
+    }
+    try testing.expectEqual(@as(u32, 0), task.ctx.fpscr);
+    try testing.expectEqual(@as(u64, 0), task.ctx.d8);
+    try testing.expectEqual(@as(u64, 0), task.ctx.d15);
+    try testing.expectEqual(
+        @as(u32, @intCast(@intFromPtr(task.stack.ptr + task.stack.len) & ~@as(usize, 7))),
+        task.ctx.sp,
+    );
+    try testing.expectEqual(fiber.FiberState.ready, task.ctx.state);
+}

@@ -4,6 +4,7 @@ const jmptbl = @import("jumptable");
 const codeRoot = @import("code_root");
 const serial = @import("serial");
 const scheduling = @import("multitask");
+const heap = @import("heap.zig");
 
 // linker-defined addresses and variables
 extern var _heap_start: u8;
@@ -35,9 +36,7 @@ export fn velox_startup() noreturn {
     }
 
     // setup backing allocator
-    const heapStart = @intFromPtr(&_heap_start);
-    const heapEnd = @intFromPtr(&_heap_end);
-    const heapSlice = @as([*]u8, @ptrCast(&_heap_start))[0..(heapEnd - heapStart)];
+    const heapSlice = heap.slice(@ptrCast(&_heap_start), @intFromPtr(&_heap_end));
 
     global_alloc = AllocatorType.init(heapSlice) catch {
         @panic("Could not initialize heap allocator");

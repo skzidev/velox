@@ -2,21 +2,26 @@ const std = @import("std");
 const serial = @import("serial");
 const jmptbl = @import("jumptable");
 const faults = @import("vectors/fault.zig");
+const testing = @import("test_assert");
 
 extern var __user_ram_start: u8;
 extern var __user_ram_end: u8;
+
+fn isValidFrameAddress(fp: usize, ram_start: usize, ram_end: usize) bool {
+    const frame_size = 2 * @sizeOf(usize);
+    if (ram_start > ram_end or ram_end - ram_start < frame_size) return false;
+    return fp >= ram_start and fp <= ram_end - frame_size and (fp & 0x3) == 0;
+}
 
 /// Print the stack trace at a specified address until it leaves user memory space.
 fn printStackTrace(frameAddr: usize) void {
     const ram_start = @intFromPtr(&__user_ram_start);
     const ram_end = @intFromPtr(&__user_ram_end);
-    const frame_size = 2 * @sizeOf(usize);
 
     var fp = frameAddr;
     var count: usize = 0;
     while (fp != 0 and count < 32) : (count += 1) {
-        if (ram_end < ram_start + frame_size) break;
-        if (fp < ram_start or fp > ram_end - frame_size or (fp & 0x3) != 0) break;
+        if (!isValidFrameAddress(fp, ram_start, ram_end)) break;
 
         const frame: *const [2]usize = @ptrFromInt(fp);
         const saved_fp = frame[0];
@@ -74,4 +79,19 @@ pub fn faultPanic(fault: *const faults.Fault, msg: []const u8) noreturn {
     while (true) {
         _ = jmptbl.vexTasksRun();
     }
+}
+
+test "frame addresses must be aligned and inside user RAM" {
+    const start: usize = 0x1000;
+    const end: usize = 0x2000;
+    const frame_size = 2 * @sizeOf(usize);
+
+    try testing.expect(isValidFrameAddress(start, start, end));
+    try testing.expect(isValidFrameAddress(end - frame_size, start, end));
+    try testing.expect(!isValidFrameAddress(start - 4, start, end));
+    try testing.expect(!isValidFrameAddress(end - frame_size + 4, start, end));
+    try testing.expect(!isValidFrameAddress(start + 1, start, end));
+    try testing.expect(!isValidFrameAddress(end, start, end));
+    try testing.expect(!isValidFrameAddress(start, end, start));
+    try testing.expect(!isValidFrameAddress(start, start, start + frame_size - 1));
 }
