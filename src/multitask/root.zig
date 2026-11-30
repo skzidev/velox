@@ -51,7 +51,9 @@ pub const Scheduler = struct {
 
     pub fn tick(self: Self) void {
         for (self.tasks.items, 0..) |task, idx| {
+            if (task.ctx.state != .ready) continue;
             velox_current_ctx = task.ctx;
+            task.ctx.mainCtx = &self.rootCtx;
             task.ctx.state = .running;
 
             _velox_task_switch(&self.rootCtx, task.ctx);
@@ -60,8 +62,11 @@ pub const Scheduler = struct {
                 const f = self.tasks.swapRemove(idx);
                 self.allocator.destroy(f.ctx);
                 self.allocator.free(f.stack);
+                continue;
             }
+            task.ctx.state = .ready;
         }
+        velox_current_ctx = undefined;
     }
 
     /// Spawn a task that runs func with priority
@@ -88,6 +93,7 @@ pub const Scheduler = struct {
         }
 
         task.ctx.r0 = @intFromPtr(func);
+        task.ctx.state = .ready;
 
         _ = try self.add(task);
     }

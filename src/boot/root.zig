@@ -29,12 +29,14 @@ fn fpuIsEnabled() bool {
 
 fn mainTask() void {
     serial.write("Hello, world!\n") catch {};
+    while (true) {
+        scheduling.yield();
+    }
 }
 
 /// Startup function which initializes the backing allocator, VBAR vectors, and does the incredibly important task of printing the banner.
 export fn velox_startup() noreturn {
     // The BSS clearing routine requires SIMD code for faster execution.
-    // Additionally, Velox code is usually configured to use SIMD. So panic if SIMD is disabled.
     if (!fpuIsEnabled()) {
         @panic("FPU/NEON is not enabled");
     }
