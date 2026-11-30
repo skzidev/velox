@@ -22,7 +22,7 @@ pub fn yield() void {
 }
 
 fn cmpFiberPriorities(context: Fiber, item: Fiber) std.math.Order {
-    return std.math.order(context.priority, item.priority);
+    return std.math.order(item.priority, context.priority);
 }
 
 /// Cooperative fiber scheduler.
