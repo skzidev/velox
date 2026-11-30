@@ -117,6 +117,7 @@ pub fn build(b: *std.Build) !void {
     user.addImport("velox", sdk);
     sdk.addImport("jumptable", jumptable);
     sdk.addImport("multitask", multitask);
+    sdk.addImport("serial", serial_mod);
 
     const boot = createBootModule(b, target, optimize, .{
         .code_root = user,

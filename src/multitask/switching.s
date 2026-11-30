@@ -41,6 +41,7 @@ _velox_task_exit:
 .global _velox_task_trampoline
 
 _velox_task_trampoline:
-    @ r0 = function address
-    blx r0
+    @ r0 = TaskStart ptr
+    ldr r12, [r0]
+    blx r12
     b _velox_task_exit

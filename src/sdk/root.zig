@@ -1,7 +1,9 @@
 const jmptbl = @import("jumptable");
 const std = @import("std");
+pub const serial = @import("serial");
 
 pub const Motor = @import("./devices/motor.zig").Motor;
+pub const Imu = @import("./devices/imu.zig").Imu;
 
 pub const Competition = struct {
     autonomous: *const fn () void,

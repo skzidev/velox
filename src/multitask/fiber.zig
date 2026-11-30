@@ -62,7 +62,23 @@ pub const Fiber = struct {
     ctx: *CpuContext,
     priority: u8,
     stack: []u8,
-    task: *const fn () void,
+};
+
+pub fn TaskPayload(comptime F: type) type {
+    return struct {
+        func: *const F,
+        args: std.meta.ArgsTuple(F),
+
+        pub fn run(start: *TaskStart) callconv(.{ .arm_aapcs = .{} }) void {
+            const self: *@This() = @ptrCast(@alignCast(start.data));
+            _ = @call(.auto, self.func, self.args);
+        }
+    };
+}
+
+pub const TaskStart = extern struct {
+    run: *const fn (*TaskStart) callconv(.{ .arm_aapcs = .{} }) void,
+    data: *anyopaque,
 };
 
 test "fiber ABI layout matches switching assembly" {
