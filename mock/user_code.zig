@@ -1,3 +1,3 @@
-pub fn main() void {
-    //
-}
+const velox = @import("velox");
+
+pub fn main() void {}

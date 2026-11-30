@@ -2,7 +2,7 @@
 
 <h1 align="center">Velox</h1>
 
-<p align="center"><strong>Embedded Zig Kernel for VEX V5.</strong></p>
+<p align="center"><strong>Embedded Zig Runtime for VEX V5.</strong></p>
 
 <p align="center">
   <img src="https://img.shields.io/github/actions/workflow/status/skzidev/velox/build.yml?style=for-the-badge" alt="GitHub Actions Workflow Status">
@@ -13,16 +13,14 @@
 
 ## What is it?
 
-Velox is an embedded Zig kernel for VEX V5. It implements multitasking using fibers.
+Velox is an embedded Zig runtime for VEX V5. It uses a custom cooperative scheduler
 
 ## Getting Started
 
 To get started using Velox, you must have the following software installed:
 
-- Zig 0.16.x (see badge; CI uses latest Zig)
+- Zig 0.17.x
 - Cargo + `cargo-v5` for uploading (temporary until a native uploader exists)
-
-Create a project and wire Velox as a dependency in `build.zig`/`build.zig.zon`. A project template script is not currently shipped in this repository.
 
 ## Licensing
 

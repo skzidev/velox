@@ -82,15 +82,6 @@ pub fn build(b: *std.Build) !void {
         .root_source_file = b.path("mock/user_code.zig"),
     });
 
-    const sdk = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-        .root_source_file = b.path("src/sdk/root.zig"),
-        .imports = &.{
-            .{ .name = "test_assert", .module = test_assert_mod },
-        },
-    });
-
     const multitask = b.createModule(.{
         .target = target,
         .optimize = optimize,
@@ -101,6 +92,15 @@ pub fn build(b: *std.Build) !void {
         },
     });
     multitask.addAssemblyFile(b.path("src/multitask/switching.s"));
+
+    const sdk = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .root_source_file = b.path("src/sdk/root.zig"),
+        .imports = &.{
+            .{ .name = "test_assert", .module = test_assert_mod },
+        },
+    });
 
     const manifest_opts = b.addOptions();
     manifest_opts.addOption([]const u8, "version", @import("build.zig.zon").version);
@@ -116,6 +116,7 @@ pub fn build(b: *std.Build) !void {
 
     user.addImport("velox", sdk);
     sdk.addImport("jumptable", jumptable);
+    sdk.addImport("multitask", multitask);
 
     const boot = createBootModule(b, target, optimize, .{
         .code_root = user,

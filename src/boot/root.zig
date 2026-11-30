@@ -54,8 +54,12 @@ export fn velox_startup() noreturn {
     jmptbl.vexPrivateApiEnable();
     serial.writeFlush(@import("banner.zig").banner) catch {};
 
+    if (!@hasDecl(codeRoot, "main")) {
+        @compileError("code root must have a main function");
+    }
+
     var scheduler: scheduling.Scheduler = .init(global_alloc.allocator());
-    scheduler.spawn(&codeRoot.main, 1) catch {
+    scheduler.spawn(codeRoot.main, 1, .{}) catch {
         @panic("Failed to start main user task");
     };
 

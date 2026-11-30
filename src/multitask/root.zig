@@ -12,8 +12,8 @@ extern fn _velox_task_switch(
     new: *fiber.CpuContext,
 ) callconv(.{ .arm_aapcs = .{} }) void;
 
-/// Task trampoline (jumps to r0 and calls the exit handler)
-extern fn _velox_task_trampoline() callconv(.{ .arm_aapcs = .{} }) noreturn;
+/// Task trampoline (jumps to r0 then calls the exit handler)
+extern fn _velox_task_trampoline(f: *const fn () void) callconv(.{ .arm_aapcs = .{} }) noreturn;
 
 export var velox_current_ctx: ?*fiber.CpuContext = null;
 
@@ -99,8 +99,7 @@ pub const Scheduler = struct {
 
             if (task.ctx.state == .finished) {
                 const f = self.tasks.swapRemove(idx);
-                self.allocator.destroy(f.ctx);
-                self.allocator.free(f.stack);
+                kill(&f);
                 continue;
             }
 
@@ -112,9 +111,11 @@ pub const Scheduler = struct {
     /// Spawn a task that runs func with priority
     pub fn spawn(
         self: Self,
-        func: *const fn () void,
+        func: anytype,
         priority: u8,
+        args: std.meta.ArgsTuple(@TypeOf(func)),
     ) !void {
+        _ = args;
         const ctx = try self.allocator.create(fiber.CpuContext);
         errdefer self.allocator.destroy(ctx);
 
@@ -122,7 +123,7 @@ pub const Scheduler = struct {
         errdefer self.allocator.free(stack);
 
         @memset(std.mem.asBytes(ctx), 0);
-        ctx.r0 = @intCast(@intFromPtr(func));
+        ctx.r0 = @intCast(@intFromPtr(&func));
         ctx.lr = @intCast(@intFromPtr(&_velox_task_trampoline));
         ctx.sp = @intCast(@intFromPtr(stack.ptr + stack.len) & ~@as(usize, 7));
         ctx.state = .ready;
@@ -133,6 +134,11 @@ pub const Scheduler = struct {
             .stack = stack,
             .task = func,
         });
+    }
+
+    pub fn kill(self: Self, task: *Fiber) void {
+        self.allocator.free(task.stack);
+        self.allocator.destroy(task.ctx);
     }
 
     fn add(self: Self, task: Fiber) !usize {
