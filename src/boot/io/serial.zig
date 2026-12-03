@@ -26,7 +26,7 @@ pub fn write(str: []const u8) error{InternalWriteError}!void {
         );
         if (count < 0) return error.InternalWriteError;
         if (count == 0) {
-            jmptbl.vexTaskSleep(2);
+            _ = jmptbl.vexTasksRun();
             continue;
         }
 

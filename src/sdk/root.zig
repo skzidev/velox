@@ -1,13 +1,14 @@
 const jmptbl = @import("jumptable");
 const std = @import("std");
 pub const serial = @import("serial");
+const scheduler = @import("multitask");
 
 pub const Motor = @import("./devices/motor.zig").Motor;
 pub const Imu = @import("./devices/imu.zig").Imu;
 
 pub const Competition = struct {
     autonomous: *const fn () void,
-    driver: *const fn () void,
+    teleop: *const fn () void,
 
     const disabledMask = 0x01;
     const autonMask = 0x02;
@@ -30,8 +31,11 @@ pub const Competition = struct {
         teleop,
     };
 
-    pub fn run() noreturn {
-        while (jmptbl.vexCompetitionStatus()) {}
+    pub fn run(self: *Competition) void {
+        _ = self;
+        while (Competition.getState() != .teleop and Competition.getState() != .auton) {
+            scheduler.yield();
+        }
     }
 };
 
