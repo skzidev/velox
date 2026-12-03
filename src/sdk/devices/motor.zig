@@ -17,10 +17,11 @@ pub const Motor = struct {
     ///
     /// This can be used with VEXos jumptable functions.
     rawHandle: types.V5Device,
+    /// The status of this motor
+    status: MotorStatus,
 
     // Motor status struct derived from the motor status bitfield
     pub const MotorStatus = struct {
-
         const zeroVelocityFlag = 0x02;
         const zeroPositionFlag = 0x04;
         const busyConnectionFlag = 0x01;
@@ -65,7 +66,6 @@ pub const Motor = struct {
         const handle = jmptbl.vexDeviceGetByIndex(port - 1);
 
         jmptbl.vexDeviceMotorGearingSet(handle, gearset.toV5MotorGearset());
-        jmptbl.vexDeviceMotorFlagsGet(device: ?*anyopaque)
 
         return .{
             .port = port,

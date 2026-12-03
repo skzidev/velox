@@ -66,7 +66,7 @@ export fn velox_startup() noreturn {
     while (true) {
         scheduler.tick();
         const value = jmptbl.vexTasksRun();
-        @panic(try global_alloc.allocator().print("vexTasksRun output: {d}\n", .{value}));
+        @panic(global_alloc.allocator().print("vexTasksRun output: {d}\n", .{value}) catch "Unable to capture vexTasksRun output");
     }
 }
 
