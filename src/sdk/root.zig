@@ -40,3 +40,5 @@ pub const Competition = struct {
 };
 
 pub const Io = @import("./Io.zig").Io;
+
+pub const Controller = @import("./controller.zig").Controller;

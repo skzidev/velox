@@ -1,6 +1,11 @@
 const std = @import("std");
 const velox = @import("velox");
 
+const Robot = struct {
+    leftMotor: velox.Motor = .init(8, .red),
+    rightMotor: velox.Motor = velox.Motor.init(10, .green),
+};
+
 fn auton() void {}
 
 fn teleop() void {}

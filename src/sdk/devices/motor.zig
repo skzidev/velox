@@ -1,13 +1,16 @@
 const jmptbl = @import("jumptable");
 const types = @import("../util/types.zig");
+const std = @import("std");
 const testing = @import("test_assert");
 
 //
 // This device should be usable as following:
 //
-// const Motor: velox.Motor = .init(2, .red);
+// const motor: velox.Motor = .init(2, .red);
+// motor.spin(100);
 //
 
+/// A struct representing the VEX V5 Smart Motor (Both 5.5W and 11W)
 pub const Motor = struct {
     /// The port number of this motor
     port: u8,
@@ -48,10 +51,14 @@ pub const Motor = struct {
 
     /// An enum representing the V5 motor cartridges and gear configurations.
     pub const Cartridge = enum {
+        /// 36:1 Gear Ratio
         red,
+        /// 18:1 Gear Ratio
         green,
+        /// 6:1 Gear Ratio
         blue,
 
+        /// Convert this gear cartridge to a V5MotorGearset enum which is usable in VEXos jumptable functions
         pub fn toV5MotorGearset(self: Cartridge) jmptbl.V5MotorGearset {
             return switch (self) {
                 .red => jmptbl.V5MotorGearset.kMotorGearSet_36,
@@ -61,6 +68,7 @@ pub const Motor = struct {
         }
     };
 
+    /// Create a new motor on the port with the specified cartridge
     pub fn init(comptime port: u8, gearset: Cartridge) Motor {
         if (comptime (port > 21 or port < 1)) @compileError("The brain has only 21 smart ports (indexed 1-21).");
         const handle = jmptbl.vexDeviceGetByIndex(port - 1);
@@ -74,9 +82,10 @@ pub const Motor = struct {
         };
     }
 
-    /// Commmand `v` volts from the motor
+    /// Command `v` volts from the motor
     pub fn command(self: *const Motor, v: i32) void {
-        jmptbl.vexDeviceMotorVoltageSet(self.rawHandle, v);
+        const voltage = std.math.clamp(v, -127, 127);
+        jmptbl.vexDeviceMotorVoltageSet(self.rawHandle, voltage);
     }
 
     /// Command the motor to spin at `v` rpm
